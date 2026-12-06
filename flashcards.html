@@ -1,13 +1,57 @@
 ---
 title: Flashcards
-
 ---
 <h1>Flashcards</h1>
+<button id="reshuffle">New set of 10</button>
+<div id="deck"></div>
 
-{% for card in site.data.vocabulary %}
-{{ card }}
-  <div class="flashcard">
-    <h3>{{ card.French }}</h3>
-    <p>{{ card.English }}</p>
-  </div>
-{% endfor %}
+<script>
+  const vocabulary = {{ site.data.vocabulary | jsonify }};
+
+  function shuffle(array) {
+    const a = array.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function buildDeck() {
+    const deck = document.getElementById('deck');
+    deck.innerHTML = '';
+    shuffle(vocabulary).slice(0, 10).forEach(card => {
+      const el = document.createElement('div');
+      el.className = 'flashcard';
+      el.innerHTML =
+        '<div class="inner">' +
+          '<div class="face front"></div>' +
+          '<div class="face back"></div>' +
+        '</div>';
+      el.querySelector('.front').textContent = card.French;
+      el.querySelector('.back').textContent = card.English;
+      el.addEventListener('click', () => el.classList.toggle('flipped'));
+      deck.appendChild(el);
+    });
+  }
+
+  document.getElementById('reshuffle').addEventListener('click', buildDeck);
+  buildDeck();
+</script>
+
+<style>
+  #deck { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
+  .flashcard { width: 200px; height: 120px; perspective: 800px; cursor: pointer; }
+  .flashcard .inner {
+    position: relative; width: 100%; height: 100%;
+    transition: transform 0.5s; transform-style: preserve-3d;
+  }
+  .flashcard.flipped .inner { transform: rotateY(180deg); }
+  .face {
+    position: absolute; inset: 0; display: flex;
+    align-items: center; justify-content: center;
+    border: 1px solid #ccc; border-radius: 8px; background: #fff;
+    backface-visibility: hidden; font-size: 1.2rem;
+  }
+  .back { transform: rotateY(180deg); background: #eef6ff; }
+</style>
