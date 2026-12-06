@@ -5,8 +5,22 @@ title: Flashcards
 <button id="reshuffle">New set of 10</button>
 <div id="deck"></div>
 
+<button id="reshuffle">New set of 10</button>
+<button id="reset">Reset learned</button>
+<p id="status"></p>
+<div id="deck"></div>
+
 <script>
   const vocabulary = {{ site.data.vocabulary | jsonify }};
+  const STORAGE_KEY = 'learnedCards';
+
+  function getLearned() {
+    try { return new Set(JSON.parse(localStorage.getItem(STORAGE_KEY)) || []); }
+    catch (e) { return new Set(); }
+  }
+  function saveLearned(set) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([...set]));
+  }
 
   function shuffle(array) {
     const a = array.slice();
@@ -17,41 +31,77 @@ title: Flashcards
     return a;
   }
 
+  function updateStatus() {
+    const learned = getLearned();
+    document.getElementById('status').textContent =
+      learned.size + ' of ' + vocabulary.length + ' learned';
+  }
+
   function buildDeck() {
+    const learned = getLearned();
     const deck = document.getElementById('deck');
     deck.innerHTML = '';
-    shuffle(vocabulary).slice(0, 10).forEach(card => {
+
+    const pool = vocabulary.filter(c => !learned.has(c.French));
+    if (pool.length === 0) {
+      deck.textContent = 'All cards learned. Press "Reset learned" to start over.';
+      updateStatus();
+      return;
+    }
+
+    shuffle(pool).slice(0, 10).forEach(card => {
       const el = document.createElement('div');
       el.className = 'flashcard';
       el.innerHTML =
         '<div class="inner">' +
-          '<div class="face front"></div>' +
-          '<div class="face back"></div>' +
+          '<div class="face front"><span class="word"></span></div>' +
+          '<div class="face back"><span class="word"></span>' +
+            '<button class="learned-btn" type="button">✓ Learned</button>' +
+          '</div>' +
         '</div>';
-      el.querySelector('.front').textContent = card.French;
-      el.querySelector('.back').textContent = card.English;
+      el.querySelector('.front .word').textContent = card.French;
+      el.querySelector('.back .word').textContent = card.English;
+
       el.addEventListener('click', () => el.classList.toggle('flipped'));
+
+      el.querySelector('.learned-btn').addEventListener('click', e => {
+        e.stopPropagation(); // don't flip the card back
+        const set = getLearned();
+        set.add(card.French);
+        saveLearned(set);
+        el.classList.add('done');
+        updateStatus();
+      });
+
       deck.appendChild(el);
     });
+    updateStatus();
   }
 
   document.getElementById('reshuffle').addEventListener('click', buildDeck);
+  document.getElementById('reset').addEventListener('click', () => {
+    localStorage.removeItem(STORAGE_KEY);
+    buildDeck();
+  });
   buildDeck();
 </script>
 
 <style>
   #deck { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
-  .flashcard { width: 200px; height: 120px; perspective: 800px; cursor: pointer; }
+  .flashcard { width: 200px; height: 140px; perspective: 800px; cursor: pointer; transition: opacity .3s; }
+  .flashcard.done { opacity: 0.4; }
   .flashcard .inner {
     position: relative; width: 100%; height: 100%;
     transition: transform 0.5s; transform-style: preserve-3d;
   }
   .flashcard.flipped .inner { transform: rotateY(180deg); }
   .face {
-    position: absolute; inset: 0; display: flex;
-    align-items: center; justify-content: center;
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: .5rem;
     border: 1px solid #ccc; border-radius: 8px; background: #fff;
     backface-visibility: hidden; font-size: 1.2rem;
   }
   .back { transform: rotateY(180deg); background: #eef6ff; }
+  .learned-btn { font-size: .8rem; cursor: pointer; }
+  .flashcard.done .learned-btn { display: none; }
 </style>
