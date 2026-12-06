@@ -1,0 +1,10 @@
+---
+title: Flashcards
+
+---
+{% for card in site.data.vocabulary %}
+  <div class="flashcard">
+    <h3>{{ card.french }}</h3>
+    <p>{{ card.english }}</p>
+  </div>
+{% endfor %}
